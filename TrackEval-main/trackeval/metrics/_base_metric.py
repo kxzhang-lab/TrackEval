@@ -5,7 +5,7 @@ from .. import _timing
 from ..utils import TrackEvalException
 
 # 针对快照模块设置要考察的错误指标
-SNAP_METRICS = ['Frag','IDSW']
+SNAP_METRICS = ['CLR_FP','CLR_FN']
 #SNAP_METRICS = ['HOTA_FP','HOTA_FN','CLR_FP','CLR_FN','Frag','IDSW']
 
 class _BaseMetric(ABC):

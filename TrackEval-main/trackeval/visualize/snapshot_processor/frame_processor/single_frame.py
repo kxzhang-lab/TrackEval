@@ -170,39 +170,45 @@ def sample_video_er_item(video_paths,params):
         'video' : {},  # 抽样抽中的视频，包括：.yaml文件路径和错误条目的键构成的列表。
         'is_invalid' : True  # 一开始设该指标下不存在包含有效错误条目的视频.yaml文件→采样无效。
     }  
-    sample_v_freq, sample_v_num, sample_e_num, _ = params
-    # 采用试探法采集到包含有效错误条目的视频集
-    try_sample_count,videos = 0,[]
-    while sample_dict['is_invalid'] and try_sample_count < sample_v_freq:
-        # 在所有的.yaml文件里抽指定数目的.yaml文件，并判断每组文件下是否包含有效错误条目。
-        sample_videos = random.sample(video_paths,k = min(len(video_paths),sample_v_num))
-        # 抽样有效的标志为：当且仅当所有被抽中的视频都包含有效的错误条目时，才认为本次抽样有效。
-        is_valid = True  # 抽样成功标志
-        for sample_video in sample_videos:
-            is_video_valid = is_contain_error_items(sample_video)
-            is_valid = is_valid and is_video_valid
-        if is_valid:
-            # 当前抽样抽到了有效的视频集
-            sample_dict['is_invalid'] = not is_valid
-            videos = sample_videos
-        # 为了避免陷入死循环，当到达试探次数上限时还没抽到有效视频，返回抽样无效。
-        try_sample_count += 1
-    
-    # 该指标下不存在包含有效错误条目的视频.yaml文件，采样无效，返回。
-    if sample_dict['is_invalid']:
-        return sample_dict
-    
-    # 每组视频采样错误条目，并将错误条目的键和该.yaml文件的路径一起保存到sample_dict字典中。
-    for video in videos:
-        with open(video, 'r') as f:
+    sample_v_num, sample_e_num, _ = params
+
+    # 将包含错误帧数最多的视频先采集一波。
+    valid_video_paths, timestamp_counts = [], []
+    for video_path in video_paths:
+        with open(video_path, 'r') as f:
             data = yaml.safe_load(f)
             f.close()
         frame_data = data.get("frame",{})
-        sample_keys = random.sample(list(frame_data.keys()),
-                                    k=min(len(frame_data.keys()),sample_e_num))
-        video_dict = {"yaml_path":video,"item_keys":list(sample_keys)}
-        video_name = os.path.basename(video).split('.')[0]
+        if not frame_data: continue
+        timestamp_count = len(frame_data.keys())
+        valid_video_paths.append(video_path)
+        timestamp_counts.append(timestamp_count)
+    if len(timestamp_counts) == 0: return sample_dict
+    # 每组采集到的视频里，把出错最多的时间戳都采集出来。
+
+    video_sort_idx = np.argsort(np.array(timestamp_counts))[::-1]
+    sample_video_paths = [valid_video_paths[video_sort_idx[i]] for i in range(min(len(valid_video_paths),sample_v_num))]
+    
+    # 每组视频采样错误条目，并将错误条目的键和该.yaml文件的路径一起保存到sample_dict字典中。
+    is_invalid = True
+    for sample_video_path in sample_video_paths:
+        with open(sample_video_path, 'r') as f:
+            data = yaml.safe_load(f)
+            f.close()
+        frame_data = data.get("frame",{})
+        valid_frames,valid_nums = [],[]
+        for frame in list(frame_data.keys()):
+            items = frame_data.get(f"{frame}",None)
+            if not items: continue
+            is_invalid = is_invalid and (not(len(items)>0))
+            valid_frames.append(frame)
+            valid_nums.append(len(items))
+        item_sort_idx = np.argsort(np.array(valid_nums))[::-1]
+        sample_keys = [valid_frames[item_sort_idx[i]] for i in range(min(sample_e_num,len(valid_frames)))]
+        video_dict = {"yaml_path":sample_video_path,"item_keys":list(sample_keys)}
+        video_name = os.path.basename(sample_video_path).split('.')[0]
         sample_dict['video'][video_name] = video_dict
+    sample_dict["is_invalid"] = is_invalid
     return sample_dict
 
 

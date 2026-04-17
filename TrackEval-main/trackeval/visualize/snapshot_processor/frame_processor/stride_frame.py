@@ -278,49 +278,50 @@ def visualize_error_frag(video_path, error_item, error_key, save_dir):
     draw_a_bbox(video_path,reconnect_frame,reconnect_bbox,save_path,f"frame_{int(reconnect_frame):06d}.jpg")
 
 
-def list_valid_videos(root_dir: str,num_ids_per_video:int) -> List[str]:
+def list_valid_videos(root_dir: str,num_videos:int) -> List[str]:
     """
     列出所有有效的视频文件夹（包含至少一个非空 gt_id_*.yaml 文件）
     """
     root_path = Path(root_dir)
-    valid_videos = []
+    valid_videos, valid_counts = [], []
     
+    # 1. 统计出每组视频下具有有效错误数据的ID数目
     for seq_dir in root_path.iterdir():
         if not seq_dir.is_dir():
             continue
         
-        # 检查是否存在至少一个非空的 gt_id_*.yaml 文件
-        has_valid_id ,valid_count = False, 0
+        # 检查该视频中所有具有有效条目的轨迹.yaml文件有多少
+        valid_count = 0
         for yaml_file in seq_dir.glob("*.yaml"):
             if Path(yaml_file).stem == "path": continue
-            if valid_count >= num_ids_per_video: 
-                has_valid_id = True
-                break
             if yaml_file.stat().st_size > 0:
                 valid_count = valid_count + 1
-        
-        if has_valid_id:
-            valid_videos.append(str(seq_dir.name))
-    
-    return valid_videos
+        valid_counts.append(valid_count)
+        valid_videos.append(str(seq_dir.name))
+
+    # 2. 选取ID数目最高的若干段视频
+    sort_idx = np.argsort(np.array(valid_counts))[::-1]
+    return [valid_videos[sort_idx[i]]for i in range(min(num_videos,len(valid_videos)))]
 
 
-def list_valid_ids(video_dir: str) -> List[str]:
+def list_valid_ids(video_dir: str, num_ids_per_video:int) -> List[str]:
     """
-    列出视频文件夹下所有非空的 gt_id_*.yaml 文件对应的 ID
+    同样地：将错误条目最多的ID列出来
     """
     video_path = Path(video_dir)
-    valid_ids = []
+    valid_ids, valid_events = [], []
     
-    metric_name = Path(video_dir).parts[-2]
     for yaml_file in video_path.glob("*.yaml"):
-        if yaml_file.stat().st_size > 0:
-            # 提取 ID，假设文件名格式为 "gt_id_123.yaml"
-            if Path(yaml_file).stem == "path": continue
-            id_str = yaml_file.stem.replace("traj_", "") if metric_name == 'IDSW' else yaml_file.stem
-            valid_ids.append(id_str)
-    
-    return valid_ids
+        if Path(yaml_file).stem == "path": continue
+        with open(yaml_file, 'r') as f:
+            data = yaml.safe_load(f)
+            f.close()
+        if data is None:continue
+        valid_events.append(len(data.keys()))
+        valid_ids.append(yaml_file.stem.replace("traj_", "") \
+                         if Path(video_dir).parts[-2] == 'IDSW' else yaml_file.stem)
+    sort_idx = np.argsort(np.array(valid_events))[::-1]
+    return [valid_ids[sort_idx[i]] for i in range(min(num_ids_per_video,len(valid_ids)))]
 
 
 def load_events_from_id(video_dir: str, id_str: str) -> List[Dict]:
@@ -368,21 +369,14 @@ def sample_events(
         嵌套字典: {视频名: {ID: [事件列表]}}
     """
     # 1. 获取所有有效视频
-    _, num_videos, num_events_per_id, num_ids_per_video = params 
-    all_videos = list_valid_videos(root_dir,num_ids_per_video)
-    print(f"发现 {len(all_videos)} 个有效视频")
-    
+    num_videos, num_events_per_id, num_ids_per_video = params 
     """
         num_videos: 要抽样的视频数量
         num_ids_per_video: 每个视频抽样的 ID 数量
         num_events_per_id: 每个 ID 抽样的事件数量
     """
-    if len(all_videos) < num_videos:
-        print(f"警告: 有效视频数量 ({len(all_videos)}) 少于抽样数量 ({num_videos})，将使用全部视频")
-        sampled_videos = all_videos
-    else:
-        sampled_videos = random.sample(all_videos, num_videos)
-    print(f"抽中视频: {sampled_videos}")
+    sampled_videos = list_valid_videos(root_dir,num_videos)
+    print(f"采样得到 {len(sampled_videos)} 个有效视频")
     
     # 结果存储
     result = {}
@@ -391,15 +385,8 @@ def sample_events(
         video_path = Path(root_dir) / video_name
         
         # 获取该视频下所有有效 ID
-        valid_ids = list_valid_ids(str(video_path))
-        print(f"  视频 {video_name}: 发现 {len(valid_ids)} 个有效 ID")
-        
-        if len(valid_ids) < num_ids_per_video:
-            print(f"    警告: ID 数量 ({len(valid_ids)}) 少于抽样数量 ({num_ids_per_video})，将使用全部")
-            sampled_ids = valid_ids
-        else:
-            sampled_ids = random.sample(valid_ids, num_ids_per_video)
-        print(f"  抽中 ID: {sampled_ids}")
+        sampled_ids = list_valid_ids(str(video_path),num_ids_per_video)
+        print(f"  视频 {video_name}抽样到 {len(sampled_ids)} 个ID")
         
         video_result = {}
         # 3. 对每个抽中的 ID 进行事件抽样

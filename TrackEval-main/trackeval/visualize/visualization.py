@@ -76,7 +76,7 @@ def prepare_visualization_data(tracker_list,cate_metrics):
                     print(f"the snap dir {metric_dir} of metric {eval_metric} doesn't exist.")
                     continue
                 # 后面的具体判断按照指标类型确定
-                sample_params = args.sample_v_freq, args.sample_v_num, args.sample_e_num, args.sample_t_num
+                sample_params = args.sample_v_num, args.sample_e_num, args.sample_t_num
                 REF_METRIC_CATES[category]['func'](metric_dir,sample_params)
         
     
@@ -85,10 +85,9 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(allow_abbrev = False, description = "offline failure pattern visualization of MOT tracker.")
     parser.add_argument("--snap_dir", type = str, default = "./data/trackers/mot_challenge/zhangkexin-val")  # 所有快照数据的输入路径
     parser.add_argument("--tracker", type = list, default = ["adaptrack_cmc"])  # 可视化哪些跟踪器的失败模式
-    parser.add_argument("--metrics", type = list, default = ['Frag','IDSW'])  #['HOTA_FN','HOTA_FP','CLR_FN','CLR_FP','Frag','IDSW'])  # 可视化每个跟踪器在哪些指标下的失败模式
+    parser.add_argument("--metrics", type = list, default = ['HOTA_FN','HOTA_FP'])  #['HOTA_FN','HOTA_FP','CLR_FN','CLR_FP','Frag','IDSW'])  # 可视化每个跟踪器在哪些指标下的失败模式
     parser.add_argument("--sample_v_num", type = int, default = 2)  # 参与可视化的抽样视频数目
     parser.add_argument("--sample_e_num", type = int, default = 5)  # 参与可视化的抽样错误条目数目
-    parser.add_argument("--sample_v_freq", type = int, default = 3)  # 对视频的随机采样次数
     parser.add_argument("--sample_t_num", type = int, default = 3)  # 参与可视化的轨迹数目
     args = parser.parse_args()
     
