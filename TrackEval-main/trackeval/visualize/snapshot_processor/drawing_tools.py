@@ -164,8 +164,8 @@ def ax_process(ax, ROI_area, bboxes, texts, colors, is_small_fig = False):
     
     # 2. 添加物体标识
     # 2. 添加所有边界框
-    for bbox, text, color in zip(bboxes, texts, colors):
-        add_bbox_to_ax(ax, bbox, color, text)
+    for bbox, color in zip(bboxes, colors):
+        add_bbox_to_ax(ax, bbox, color)
     
     # 3. 设置边框
     if is_small_fig:
@@ -184,7 +184,7 @@ def ax_process(ax, ROI_area, bboxes, texts, colors, is_small_fig = False):
                 color=color, linewidth=linewidth)  # 右边
 
 
-def add_bbox_to_ax(ax,bbox,color,text=""):
+def add_bbox_to_ax(ax,bbox,color):
     """在图像上添加边界框标识
     ax:(axis) 画布fig的子图像
     bbox:(x,y,w,h) 待显示的边界框
@@ -194,18 +194,6 @@ def add_bbox_to_ax(ax,bbox,color,text=""):
     rect = patches.Rectangle(xy=[bbox[0],bbox[1]],width=bbox[2],height=bbox[3],
                              linewidth=2, edgecolor=color, facecolor='none')
     ax.add_patch(rect)
-    # 添加文字标签（如果有）
-    if text:
-        # 文字位置：边界框左上角外侧
-        text_x, text_y = bbox[0], bbox[1] - 5
-        
-        # 确保文字不超出图像上边界
-        ylim = ax.get_ylim()
-        if text_y < ylim[1]:  # 注意 y 轴方向
-            text_y = bbox[1] + bbox[3] + 5
-        ax.text(text_x, text_y, text, 
-                fontsize=10, color=color, weight='bold',
-                bbox=dict(boxstyle='round,pad=0.3', facecolor='white', alpha=0.8, edgecolor=color))
     
 
 def is_add_zoom(img_shape,bbox_shape):

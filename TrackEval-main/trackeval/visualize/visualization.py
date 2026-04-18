@@ -1,9 +1,6 @@
 # 离线脚本：从错误数据中抽样可视化，考察错误类型。
 import argparse
 import os
-import glob
-import random
-import yaml
 
 from snapshot_processor.frame_processor.single_frame import sample_videos_fp_fn
 from snapshot_processor.frame_processor.stride_frame import sample_events
@@ -85,7 +82,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(allow_abbrev = False, description = "offline failure pattern visualization of MOT tracker.")
     parser.add_argument("--snap_dir", type = str, default = "./data/trackers/mot_challenge/zhangkexin-val")  # 所有快照数据的输入路径
     parser.add_argument("--tracker", type = list, default = ["adaptrack_cmc"])  # 可视化哪些跟踪器的失败模式
-    parser.add_argument("--metrics", type = list, default = ['HOTA_FN','HOTA_FP'])  #['HOTA_FN','HOTA_FP','CLR_FN','CLR_FP','Frag','IDSW'])  # 可视化每个跟踪器在哪些指标下的失败模式
+    parser.add_argument("--metrics", type = list, default = ['IDSW'])  #['HOTA_FN','HOTA_FP','CLR_FN','CLR_FP','Frag','IDSW'])  # 可视化每个跟踪器在哪些指标下的失败模式
     parser.add_argument("--sample_v_num", type = int, default = 2)  # 参与可视化的抽样视频数目
     parser.add_argument("--sample_e_num", type = int, default = 5)  # 参与可视化的抽样错误条目数目
     parser.add_argument("--sample_t_num", type = int, default = 3)  # 参与可视化的轨迹数目
